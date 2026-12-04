@@ -126,7 +126,7 @@ class RomPreprocessor:
         print("="*60)
         print("       RETRO ROM PREPROCESSOR - INTERACTIVE USER MATRIX")
         print("="*60)
-        print("\n💡 USER CONFIGURATION & OPERATION GUIDE:")
+        print("USER CONFIGURATION & OPERATION GUIDE:")
         print("-"*58)
         print("1. Place this script inside your main project root folder.")
         print("2. The pipeline scans the current directory and all subfolders.")
@@ -160,7 +160,7 @@ class RomPreprocessor:
         self.config["pipeline_options"]["dry_run"] = self.dry_run
 
         if keep_all or len(user_languages) > 1:
-            print("\n💡 STEAM ROM MANAGER (SRM) INTEGRATION HINT:")
+            print("STEAM ROM MANAGER (SRM) INTEGRATION HINT:")
             print("-"*58)
             print("You have selected multiple language layers. To ensure perfect")
             print("artwork scraping AND clear visibility inside the Steam UI,")
