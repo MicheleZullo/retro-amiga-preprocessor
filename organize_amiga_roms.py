@@ -137,12 +137,17 @@ class RomPreprocessor:
         print("   to strictly prevent infinite recursive I/O loops.")
         print("-"*58 + "\n")
 
-        print("[1] Enter preferred languages in order of preference separated by space.")
-        print("    Example: 'de en fr' (or type 'all' to preserve every localization layer)")
-        lang_input = input("    Your input [Default: de en]: ").strip().lower()
+        # Fully accurate language selection guidance with correct single fallback default
+        print("[1] Choose your language deployment mode:")
+        print("    - Enter ONE language to keep ONLY that variant (e.g., 'de').")
+        print("      Note: If your choice is missing, the engine preserves the English variant")
+        print("            as a fallback to guarantee a 100% complete library.")
+        print("    - Enter MULTIPLE languages to keep them as separate Steam entries (e.g., 'de fr').")
+        print("    - Type 'all' to preserve every available localization layer.")
+        lang_input = input("    Your input [Default: de]: ").strip().lower()
 
         if not lang_input:
-            user_languages = ["De", "En"]
+            user_languages = ["De"]
             keep_all = False
         elif lang_input == "all":
             user_languages = ["De", "En", "Fr", "Es", "It"]
