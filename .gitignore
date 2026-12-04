@@ -237,3 +237,24 @@ Cleaned-Amiga-ROM-Library/
 
 # Ignore RetroArch/Frontend playlist structures
 *.m3u
+*.M3U
+
+# STRICT ROM PROTECTION: Prevent any raw emulation binaries from staging
+*.lha
+*.LHA
+*.chd
+*.CHD
+*.adf
+*.ADF
+*.hdf
+*.HDF
+*.ipf
+*.IPF
+*.dms
+*.DMS
+*.adz
+*.ADZ
+*.iso
+*.ISO
+*.cue
+*.CUE
