@@ -1,5 +1,7 @@
 # retro-rom-preprocessor
 
+WORK IN PROGRESS
+
 A data pipeline designed to preprocess, clean, and optimize legacy Amiga ROM collections for seamless Steam ROM Manager integration.
 
 This production-ready ETL (Extract, Transform, Load) data pipeline is designed to clean, curate, and optimize massive, multi-platform emulation archives (such as large-scale Amiga WHDLoad collections). 
