@@ -142,6 +142,7 @@ class RomPreprocessor:
         print("            as a fallback to guarantee a 100% complete library.")
         print("    - Enter MULTIPLE languages to keep them as separate Steam entries (e.g., 'de en').")
         print("    - Type 'all' to preserve every available localization layer.")
+        print("    - Available language codes: de, en, fr, es, it")        
         lang_input = input("    Your input [Default: de]: ").strip().lower()
         
         if not lang_input:
