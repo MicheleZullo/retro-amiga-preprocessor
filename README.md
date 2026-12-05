@@ -9,9 +9,10 @@ The tool programmatically distills chaotic, multi-gigabyte source data into a du
 ### Key Advantages & Technical Benefits:
 * **Intelligent Language Preservation:** Prioritizes your preferred localization layers while maintaining English archives as a fallback if the selected language is unavailable, ensuring a 100% complete    library.
 * **Automated Quality Tiering:** Evaluates game groups through a strict hierarchical hardware matrix, automatically selecting native CD32/CDTV `.chd` images for unmatched CD audio quality, or WHDLoad       OCS/AGA `.lha` packages over standard `.adf` floppy fallbacks.
+* **Encapsulated Multi-Disk Architecture:** Automatically encapsulates multi-disk floppy layouts by moving all raw `.adf` files into a hidden `.disc` subdirectory and generating a single, human-readable `.m3u` playlist in the main directory. This ensures Steam ROM Manager populates exactly one clean entry per game instead of spamming your library with individual disk clones without the need to change disks while playing.
+* **Zero Emulation Failures:** Restricts `.m3u` playlist generation strictly to floppy disk images (`.adf`), while deploying `.lha` and `.chd` archives as native standalone files to completely prevent virtual disk-swapping crashes inside the emulator.
 * **100% Scraping Success Rate:** Automatically renames and cleans standalone `.lha` and `.chd` filenames during deployment to match database queries (e.g., SteamGridDB) seamlessly.
 * **Immutable Source Engineering:** Operates strictly via read-and-copy execution. Your primary, chaotic archive remains untouched and safe from data corruption.
-* **Zero Emulation Failures:** Restricts `.m3u` playlist generation strictly to floppy disk images (`.adf`), deploying `.lha` and `.chd` as native standalone binaries to prevent virtual disk-swapping       crashes.
 
 ## The Challenge & Solution
 
