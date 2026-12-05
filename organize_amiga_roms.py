@@ -51,7 +51,7 @@ class RomPreprocessor:
             "output_directory": "Cleaned-Amiga-ROM-Library",
             "data_folder_name": ".disc",
             "sorting_rules": {
-                "preferred_languages": ["De", "En"],
+                "preferred_languages": ["De"],
                 "platform_priority": ["CD32", "AGA", "CDTV", "OCS", "ECS"],
                 "region_priority": ["PAL", "NTSC"]
             },
@@ -126,7 +126,7 @@ class RomPreprocessor:
         print("="*60)
         print("       RETRO ROM PREPROCESSOR - INTERACTIVE USER MATRIX")
         print("="*60)
-        print("USER CONFIGURATION & OPERATION GUIDE:")
+        print("\nUSER CONFIGURATION & OPERATION GUIDE:")
         print("-"*58)
         print("1. Place this script inside your main project root folder.")
         print("2. The pipeline scans the current directory and all subfolders.")
@@ -137,12 +137,12 @@ class RomPreprocessor:
         print("   to strictly prevent infinite recursive I/O loops.")
         print("-"*58 + "\n")
 
-        # Fully accurate language selection guidance with correct single fallback default
+        # Fully accurate language selection guidance with fallback notice
         print("[1] Choose your language deployment mode:")
         print("    - Enter ONE language to keep ONLY that variant (e.g., 'de').")
         print("      Note: If your choice is missing, the engine preserves the English variant")
         print("            as a fallback to guarantee a 100% complete library.")
-        print("    - Enter MULTIPLE languages to keep them as separate Steam entries (e.g., 'de fr').")
+        print("    - Enter MULTIPLE languages to keep them as separate Steam entries (e.g., 'de en').")
         print("    - Type 'all' to preserve every available localization layer.")
         lang_input = input("    Your input [Default: de]: ").strip().lower()
 
@@ -154,7 +154,7 @@ class RomPreprocessor:
             keep_all = True
         else:
             user_languages = [lang.capitalize() for lang in lang_input.split() if lang.capitalize() in LANGUAGE_MAP]
-            if not user_languages: user_languages = ["De", "En"]
+            if not user_languages: user_languages = ["De"]
             keep_all = len(user_languages) > 1
 
         self.config["sorting_rules"]["preferred_languages"] = user_languages
@@ -165,7 +165,7 @@ class RomPreprocessor:
         self.config["pipeline_options"]["dry_run"] = self.dry_run
 
         if keep_all or len(user_languages) > 1:
-            print("STEAM ROM MANAGER (SRM) INTEGRATION HINT:")
+            print("\nSTEAM ROM MANAGER (SRM) INTEGRATION HINT:")
             print("-"*58)
             print("You have selected multiple language layers. To ensure perfect")
             print("artwork scraping AND clear visibility inside the Steam UI,")
@@ -209,7 +209,6 @@ class RomPreprocessor:
 
         if "aga" in name_lower: return "AGA"
         if file_path.suffix.lower() == ".chd": return "CD32"
-        return "OCS"
     def clean_game_title(self, file_path):
         """Deterministic Tokenization: Purges filesystem pollution into clean titles without stripping subtitles."""
         name_lower = file_path.name.lower()
@@ -220,7 +219,7 @@ class RomPreprocessor:
         else:
             name = file_path.stem
 
-        # Step 2: Safe bracket removal (Strips everything inside () and [] cleanly)
+        # Step 2: Bomb-proof bracket removal (Strips everything inside () and [] completely)
         name = re.sub(r'\(.*?\)|\[.*?\]', '', name)
 
         # Remove floppy and multidisk tags safely
@@ -337,33 +336,51 @@ class RomPreprocessor:
             best_file = files[0]
             suffix = best_file.suffix.lower()
 
-            files_to_copy = [best_file]
+            # SEPARATED DEPLOYMENT LOGIC MATRIX
             if suffix == ".adf":
+                # Floppy Disk Architecture (.adf): Requires .m3u playlist bündelung
                 base_name = re.sub(r'_(Disk|Diskette|dsk|dk)\s*\d+[a-z]?', '', best_file.stem, flags=re.IGNORECASE)
                 files_to_copy = [f for f in files if base_name in f.stem and f.suffix.lower() == ".adf"]
 
-            if self.dry_run:
-                logging.info(f"[DRY-RUN] Target Match: '{unique_title}' -> Winner: {best_file.name}")
-                continue
+                if self.dry_run:
+                    logging.info(f"[DRY-RUN] Floppy Target: '{unique_title}' -> Creating .m3u for {[f.name for f in files_to_copy]}")
+                    continue
 
-            game_folder = self.output_dir / unique_title
-            game_folder.mkdir(parents=True, exist_ok=True)
+                game_folder = self.output_dir / unique_title
+                game_folder.mkdir(parents=True, exist_ok=True)
+                disc_folder = game_folder / self.data_folder_name
+                disc_folder.mkdir(exist_ok=True)
 
-            disc_folder = game_folder / self.data_folder_name
-            disc_folder.mkdir(exist_ok=True)
+                for current_file in files_to_copy:
+                    try:
+                        shutil.copy2(current_file, disc_folder / current_file.name)
+                    except Exception as e:
+                        logging.error(f"File copy exception for {current_file.name}: {e}")
 
-            for current_file in files_to_copy:
+                if self.config["pipeline_options"].get("generate_m3u", True):
+                    pure_playlist_name = re.sub(r'\s*\(German\)|\s*\(English\)|\s*\(French\)|\s*\(Spanish\)|\s*\(Italian\)|\s*\(Universal\)', '', unique_title)
+                    m3u_path = game_folder / f"{pure_playlist_name}.m3u"
+                    with open(m3u_path, "w", encoding="utf-8") as m3u:
+                        for current_file in files_to_copy:
+                            m3u.write(f"./{self.data_folder_name}/{current_file.name}\n")
+            else:
+                # WHDLoad & CD Architecture (.lha / .chd): Native standalone execution, NO .m3u!
+                # Stripping language tag from the actual filename guarantees 100% cover matching inside SRM
+                pure_filename = re.sub(r'\s*\(German\)|\s*\(English\)|\s*\(French\)|\s*\(Spanish\)|\s*\(Italian\)|\s*\(Universal\)', '', unique_title)
+                clean_target_name = f"{pure_filename}{suffix}"
+
+                if self.dry_run:
+                    logging.info(f"[DRY-RUN] Standalone Target: '{unique_title}' -> Deploying cleaned binary: {clean_target_name}")
+                    continue
+
+                game_folder = self.output_dir / unique_title
+                game_folder.mkdir(parents=True, exist_ok=True)
+
+                # Copy and automatically RENAME the file to the clean game title!
                 try:
-                    shutil.copy2(current_file, disc_folder / current_file.name)
+                    shutil.copy2(best_file, game_folder / clean_target_name)
                 except Exception as e:
-                    logging.error(f"File copy exception for {current_file.name}: {e}")
-
-            if self.config["pipeline_options"].get("generate_m3u", True):
-                pure_playlist_name = re.sub(r'\s*\(German\)|\s*\(English\)|\s*\(French\)|\s*\(Spanish\)|\s*\(Italian\)|\s*\(Universal\)', '', unique_title)
-                m3u_path = game_folder / f"{pure_playlist_name}.m3u"
-                with open(m3u_path, "w", encoding="utf-8") as m3u:
-                    for current_file in files_to_copy:
-                        m3u.write(f"./{self.data_folder_name}/{current_file.name}\n")
+                    logging.error(f"File copy exception for {clean_target_name}: {e}")
 
         if not self.dry_run:
             logging.info(f"ETL pipeline complete. Library deployed to: {self.output_dir}")
