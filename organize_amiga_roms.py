@@ -30,15 +30,15 @@ class RomPreprocessor:
     def __init__(self, config_path="config.json"):
         self.base_dir = Path(".").resolve()
         self.config = self._load_config(config_path)
-
+        
         # Target input directory: Uses the current directory as standard root scan path!
         self.input_dir = self.base_dir / self.config.get("input_directory", ".")
-
+        
         # Target output directory: Deployed ONE LEVEL ABOVE the input folder
         self.output_dir = self.input_dir.parent / self.config.get("output_directory", "Cleaned-Amiga-ROM-Library")
-
+        
         self.data_folder_name = self.config.get("data_folder_name", ".disc")
-
+        
         # Pipeline execution options
         self.dry_run = self.config.get("pipeline_options", {}).get("dry_run", True)
         self.exclude_demos = self.config.get("pipeline_options", {}).get("exclude_demos", True)
@@ -79,15 +79,14 @@ class RomPreprocessor:
 
         target_dat = dat_files[0]
         logging.info(f"TOSEC Database detected: '{target_dat.name}'. Parsing metadata catalog...")
-
-        # Hybrid regex patterns to capture both XML nodes and standard CMP text definitions
+        
         name_patterns = [
-            re.compile(r'name\s+"([^"]+)"'),
-            re.compile(r'<description>([^<]+)</description>'),
-            re.compile(r'rom\s+name="([^"]+)"')
+            re.compile(r'name\s+"([^"]+)"'),                
+            re.compile(r'<description>([^<]+)</description>'), 
+            re.compile(r'rom\s+name="([^"]+)"')              
         ]
         lang_pattern = re.compile(r'\((de|en|fr|es|it|m\d+|multi\d+)\)', re.IGNORECASE)
-
+        
         try:
             with open(target_dat, "r", encoding="utf-8", errors="ignore") as f:
                 for line in f:
@@ -97,10 +96,10 @@ class RomPreprocessor:
                         if match:
                             full_tosec_name = match.group(1)
                             break
-
+                    
                     if full_tosec_name and (full_tosec_name.endswith(".adf") or "(" in full_tosec_name):
                         lang_match = lang_pattern.search(full_tosec_name)
-
+                        
                         detected_lang = "En"
                         if lang_match:
                             tag = lang_match.group(1).lower()
@@ -108,19 +107,18 @@ class RomPreprocessor:
                             elif "fr" in tag: detected_lang = "Fr"
                             elif "es" in tag: detected_lang = "Es"
                             elif "it" in tag: detected_lang = "It"
-
+                        
                         clean_catalog_name = re.sub(r'\s*\(.*?\)\s*|\[.*?\]', ' ', full_tosec_name)
                         clean_catalog_name = re.sub(r'\s+', ' ', clean_catalog_name).strip()
-
+                        
                         if clean_catalog_name.lower().endswith(".adf"):
                             clean_catalog_name = clean_catalog_name[:-4].strip()
-
+                        
                         self.tosec_index[full_tosec_name.lower()] = (clean_catalog_name, detected_lang)
-
+                        
             logging.info(f"TOSEC indexing successfully executed. Loaded {len(self.tosec_index)} entries.")
         except Exception as e:
             logging.error(f"Critical error parsing TOSEC database: {e}")
-
     def run_interactive_cli(self):
         """Launches a professional, localization-friendly Command Line Interface."""
         print("="*60)
@@ -136,7 +134,7 @@ class RomPreprocessor:
         print("   'Cleaned-Amiga-ROM-Library' ONE LEVEL ABOVE this folder")
         print("   to strictly prevent infinite recursive I/O loops.")
         print("-"*58 + "\n")
-
+        
         # Fully accurate language selection guidance with fallback notice
         print("[1] Choose your language deployment mode:")
         print("    - Enter ONE language to keep ONLY that variant (e.g., 'de').")
@@ -145,7 +143,7 @@ class RomPreprocessor:
         print("    - Enter MULTIPLE languages to keep them as separate Steam entries (e.g., 'de en').")
         print("    - Type 'all' to preserve every available localization layer.")
         lang_input = input("    Your input [Default: de]: ").strip().lower()
-
+        
         if not lang_input:
             user_languages = ["De"]
             keep_all = False
@@ -159,7 +157,7 @@ class RomPreprocessor:
 
         self.config["sorting_rules"]["preferred_languages"] = user_languages
         self.config["pipeline_options"]["keep_all_languages"] = keep_all
-
+        
         dr_input = input("\n[2] Execute in safe evaluation mode (Dry-Run)? (Y/N) [Default: Y]: ").strip().upper()
         self.dry_run = False if dr_input == "N" else True
         self.config["pipeline_options"]["dry_run"] = self.dry_run
@@ -182,7 +180,7 @@ class RomPreprocessor:
     def detect_language(self, file_path):
         """Isolates explicit localization metadata tokens within filenames."""
         name_lower = file_path.name.lower()
-
+        
         if name_lower in self.tosec_index:
             return self.tosec_index[name_lower][1]
 
@@ -198,17 +196,36 @@ class RomPreprocessor:
         name_lower = file_path.name.lower()
         path_lower = str(file_path.parent).lower()
         platforms = self.config["sorting_rules"]["platform_priority"]
-
+        
         for platform in platforms:
             if platform.lower() in path_lower:
                 return platform.upper()
-
+                
         for platform in platforms:
             if re.search(r'[\b_\[\(-]' + re.escape(platform.lower()) + r'[\b_\]\)-]', name_lower):
                 return platform.upper()
-
+                
         if "aga" in name_lower: return "AGA"
         if file_path.suffix.lower() == ".chd": return "CD32"
+        return "OCS"
+
+    def _check_disk_space(self, total_bytes_needed):
+        """Validates if the target output drive has sufficient storage space available."""
+        target_parent = self.output_dir.parent
+        check_path = target_parent if target_parent.exists() else Path(".")
+        
+        try:
+            total, used, free = shutil.disk_usage(check_path)
+            if free < total_bytes_needed:
+                needed_mb = total_bytes_needed / (1024 * 1024)
+                free_mb = free / (1024 * 1024)
+                logging.error("CRITICAL: Insufficient storage space on target drive!")
+                logging.error(f"Required space: {needed_mb:.2f} MB | Available space: {free_mb:.2f} MB")
+                return False
+            return True
+        except Exception as e:
+            logging.warning(f"Storage capacity verification bypassed due to an I/O exception: {e}")
+            return True
     def clean_game_title(self, file_path):
         """Deterministic Tokenization: Purges filesystem pollution into clean titles without stripping subtitles."""
         name_lower = file_path.name.lower()
@@ -218,10 +235,10 @@ class RomPreprocessor:
             name = self.tosec_index[name_lower][0]
         else:
             name = file_path.stem
-
+        
         # Step 2: Bomb-proof bracket removal (Strips everything inside () and [] completely)
         name = re.sub(r'\(.*?\)|\[.*?\]', '', name)
-
+        
         # Remove floppy and multidisk tags safely
         name = re.sub(r'_(Disk|Diskette|dsk|dk)\s*\d+[a-z]?', '', name, flags=re.IGNORECASE)
         name = re.sub(r'\(Disk\s*\d+\s*of\s*\d+\)', '', name, flags=re.IGNORECASE)
@@ -239,7 +256,7 @@ class RomPreprocessor:
 
         # Split CamelCase carefully (e.g., 'TowerAssault' -> 'Tower Assault')
         name = re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', name)
-
+        
         # Replace underscores with spaces but preserve hyphens for subtitle integrity
         name = name.replace('_', ' ')
         name = re.sub(r'\b(the)\b', '', name, flags=re.IGNORECASE)
@@ -260,15 +277,15 @@ class RomPreprocessor:
 
         # 1. HARDWARE QUALITY TIERS (THE ULTIMATE DECIDER)
         if detected_plat == "CD32" and suffix == ".chd":
-            hardware_rank = 0
+            hardware_rank = 0   
         elif detected_plat == "CDTV" and suffix == ".chd":
-            hardware_rank = 1
+            hardware_rank = 1   
         elif detected_plat == "AGA" and suffix == ".lha":
-            hardware_rank = 2
+            hardware_rank = 2   
         elif detected_plat == "OCS" and suffix == ".lha":
-            hardware_rank = 3
+            hardware_rank = 3   
         elif suffix == ".adf":
-            hardware_rank = 4
+            hardware_rank = 4   
         else:
             hardware_rank = 99
 
@@ -304,7 +321,7 @@ class RomPreprocessor:
         raw_staged_files = []
         for ext in valid_extensions:
             raw_staged_files.extend([
-                f for f in self.input_dir.rglob(ext)
+                f for f in self.input_dir.rglob(ext) 
                 if "Cleaned-Amiga-ROM-Library" not in str(f.parent)
             ])
 
@@ -329,19 +346,44 @@ class RomPreprocessor:
                 game_groups[group_key] = []
             game_groups[group_key].append(file_path)
 
-        logging.info(f"Processing {len(game_groups)} unique targets for deployment...")
+        # PRE-FLIGHT STORAGE ANALYSIS LAYER
+        total_bytes_needed = 0
+        deployment_plan = []
 
         for unique_title, files in game_groups.items():
             files.sort(key=self.calculate_file_score)
             best_file = files[0]
             suffix = best_file.suffix.lower()
 
-            # SEPARATED DEPLOYMENT LOGIC MATRIX
             if suffix == ".adf":
-                # Floppy Disk Architecture (.adf): Requires .m3u playlist bündelung
                 base_name = re.sub(r'_(Disk|Diskette|dsk|dk)\s*\d+[a-z]?', '', best_file.stem, flags=re.IGNORECASE)
                 files_to_copy = [f for f in files if base_name in f.stem and f.suffix.lower() == ".adf"]
+                for f in files_to_copy:
+                    total_bytes_needed += f.stat().st_size
+                deployment_plan.append((unique_title, "floppy", files_to_copy, suffix))
+            else:
+                total_bytes_needed += best_file.stat().st_size
+                deployment_plan.append((unique_title, "standalone", best_file, suffix))
 
+        logging.info(f"Storage analysis: Total deployment payload size is {total_bytes_needed / (1024 * 1024):.2f} MB.")
+        if not self._check_disk_space(total_bytes_needed):
+            if not self.dry_run:
+                logging.error("Pipeline execution aborted due to critical storage constraints.")
+                return
+            else:
+                logging.warning("[DRY-RUN] Storage limit exceeded, but execution proceeds for evaluation purposes.")
+
+        logging.info(f"Processing {len(game_groups)} unique targets for deployment...")
+
+        # EXECUTION LOOP USING PRE-CALCULATED PLAN
+        for item in deployment_plan:
+            unique_title = item[0]
+            mode = item[1]
+            
+            if mode == "floppy":
+                files_to_copy = item[2]
+                suffix = item[3]
+                
                 if self.dry_run:
                     logging.info(f"[DRY-RUN] Floppy Target: '{unique_title}' -> Creating .m3u for {[f.name for f in files_to_copy]}")
                     continue
@@ -364,8 +406,8 @@ class RomPreprocessor:
                         for current_file in files_to_copy:
                             m3u.write(f"./{self.data_folder_name}/{current_file.name}\n")
             else:
-                # WHDLoad & CD Architecture (.lha / .chd): Native standalone execution, NO .m3u!
-                # Stripping language tag from the actual filename guarantees 100% cover matching inside SRM
+                best_file = item[2]
+                suffix = item[3]
                 pure_filename = re.sub(r'\s*\(German\)|\s*\(English\)|\s*\(French\)|\s*\(Spanish\)|\s*\(Italian\)|\s*\(Universal\)', '', unique_title)
                 clean_target_name = f"{pure_filename}{suffix}"
 
@@ -375,8 +417,7 @@ class RomPreprocessor:
 
                 game_folder = self.output_dir / unique_title
                 game_folder.mkdir(parents=True, exist_ok=True)
-
-                # Copy and automatically RENAME the file to the clean game title!
+                
                 try:
                     shutil.copy2(best_file, game_folder / clean_target_name)
                 except Exception as e:
