@@ -1,10 +1,17 @@
-# retro-rom-preprocessor
+# retro-amiga-preprocessor
 
 A data pipeline designed to preprocess, clean, and optimize legacy Amiga ROM collections for seamless Steam ROM Manager integration.
 
 This production-ready ETL (Extract, Transform, Load) data pipeline is designed to clean, curate, and optimize massive, multi-platform emulation archives (such as large-scale Amiga WHDLoad collections).
 
 The tool programmatically distills chaotic, multi-gigabyte source data into a duplicate-free library structured specifically for frontend managers like the Steam ROM Manager using playlist encapsulation (`.m3u`).
+
+### Key Advantages & Technical Benefits:
+* **Intelligent Language Preservation:** Prioritizes your preferred localization layers while maintaining English archives as a fallback if the selected language is unavailable, ensuring a 100% complete    library.
+* **Automated Quality Tiering:** Evaluates game groups through a strict hierarchical hardware matrix, automatically selecting native CD32/CDTV `.chd` images for unmatched CD audio quality, or WHDLoad       OCS/AGA `.lha` packages over standard `.adf` floppy fallbacks.
+* **100% Scraping Success Rate:** Automatically renames and cleans standalone `.lha` and `.chd` filenames during deployment to match database queries (e.g., SteamGridDB) seamlessly.
+* **Immutable Source Engineering:** Operates strictly via read-and-copy execution. Your primary, chaotic archive remains untouched and safe from data corruption.
+* **Zero Emulation Failures:** Restricts `.m3u` playlist generation strictly to floppy disk images (`.adf`), deploying `.lha` and `.chd` as native standalone binaries to prevent virtual disk-swapping       crashes.
 
 ## The Challenge & Solution
 
@@ -42,12 +49,15 @@ To achieve maximum accuracy when filtering localizations while maintaining catal
 3. **Implicit Global Fallback (Tier 3):** If no localization metadata is extracted via filename tokens or the database catalog, the title is classified as universal/English to ensure zero data omission.
 
 ## Steam ROM Manager (SRM) Deployment Guidance
-When executing the pipeline with multiple target language layers enabled, the preprocessor deploys separate language subdirectories (e.g., `Game (German)/` and `Game (English)/`) to completely avoid disk-level collisions, while encapsulating completely clean `.m3u` strings (`Game.m3u`) on the inside. 
 
-To achieve a 100% successful scraping rate alongside distinct UI visibility, configure your Steam ROM Manager Glob Parser with the following settings:
-* **Executable Focus / Glob:** Point your entry criteria to strictly scan `*.m3u` blocks.
-* **Title Matcher Token:** Map your scraping reference strictly to `${title}` (ensures raw game name lookup across databases like SteamGridDB).
-* **Steam Display Name Layout:** Map this variable field to `${parent}` (forces Steam to parse the clean directory label, rendering separate entries like *Game (German)* and *Game (English)* with full matching artwork).
+When executing multi-language pipelines, the preprocessor uses separate subdirectories (e.g., `Game (German)/` and `Game (English)/`) to prevent disk-level collisions while keeping clean filenames or `.m3u` files inside.
+
+Configure your Steam ROM Manager Glob Parser with these key settings for optimal scraping and display:
+
+* **Search glob:** `*/${title}.@(m3u|M3U|chd|CHD|lha|LHA)`
+* **Command line Arguments:** `-L <path>/puae_libretro.so "${filePath}"`
+* **Title Matcher Token:** Map strictly to `${title}` for database lookups (e.g., SteamGridDB).
+* **Steam Display Name Layout:** Map to `${parent}` to render distinct directory labels in Steam (e.g., *Game (German)* and *Game (English)*) with matching artwork.
 
 ## Configuration (`config.json`)
 The pipeline is completely generic and managed via an external configuration layer. To configure the preprocessor, copy the provided `config.json.example` to `config.json` and adjust the local directory paths and priorities:
